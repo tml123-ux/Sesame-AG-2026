@@ -1,7 +1,10 @@
 package fansirsqi.xposed.sesame.hook
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
 import android.app.Application
+import android.app.Dialog
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -241,6 +244,8 @@ class ApplicationHook {
                         // 初始化 RPC 抓包
                         RpcCaptureHelper.init(classLoader!!)
                         RpcCaptureHelper.installRpcCaptureHooks()
+                        // 关闭支付宝弹窗
+                        installPopupDismissHooks(classLoader!!)
                         // 悬浮窗（仅主进程）
                         try {
                             mainHandler?.postDelayed({
@@ -336,6 +341,56 @@ class ApplicationHook {
             })
         } catch (t: Throwable) {
             printStackTrace(TAG, "Hook Service failed", t)
+        }
+    }
+
+    /**
+     * 关闭支付宝弹窗 — 在芝麻模块运行时自动关闭可能遮挡任务执行界面的弹窗
+     */
+    private fun installPopupDismissHooks(loader: ClassLoader) {
+        try {
+            // Hook AlertDialog.Builder.show() — 任务运行时关闭所有AlertDialog弹窗
+            XposedHelpers.findAndHookMethod(
+                "android.app.AlertDialog\$Builder",
+                loader,
+                "show",
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        try {
+                            if (!isTaskRunning) return
+                            val dialog = param.result as? Dialog ?: return
+                            mainHandler?.postDelayed({
+                                try { dialog.dismiss() } catch (_: Exception) {}
+                            }, 500)
+                        } catch (_: Exception) {}
+                    }
+                })
+
+            // Hook Activity.onCreate() — 关闭Dialog/透明主题的弹窗Activity
+            XposedHelpers.findAndHookMethod(
+                Activity::class.java,
+                "onCreate",
+                android.os.Bundle::class.java,
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        try {
+                            if (!isTaskRunning) return
+                            val activity = param.thisObject as Activity
+                            // 检测Dialog主题Activity：类名包含常见弹窗关键词
+                            val className = activity.componentName?.className ?: return
+                            if (className.contains("Dialog") || className.contains("dialog") ||
+                                className.contains("Pop") || className.contains("pop") ||
+                                className.contains("Float") || className.contains("float")) {
+                                mainHandler?.postDelayed({
+                                    try { activity.finish() } catch (_: Exception) {}
+                                }, 300)
+                                record(TAG, "已关闭弹窗Activity: $className")
+                            }
+                        } catch (_: Exception) {}
+                    }
+                })
+        } catch (t: Throwable) {
+            Log.record(TAG, "安装弹窗关闭Hook失败: ${t.message}")
         }
     }
 

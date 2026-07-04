@@ -127,39 +127,74 @@ object TaskBlacklist {
      * @param errorCode 错误码，用于判断是否需要自动加入黑名单
      */
     fun autoAddToBlacklist(taskId: String, taskTitle: String = "", errorCode: String) {
+        autoAddToBlacklist(taskId, taskTitle, errorCode, "")
+    }
+
+    /**
+     * 根据错误码和错误描述自动添加任务到黑名单
+     * 当任务执行失败时，如果错误码属于预定义的无法恢复的错误类型，
+     * 或错误描述包含特定关键字，系统会自动将该任务加入黑名单
+     *
+     * @param taskId 任务ID，用于标识具体任务
+     * @param taskTitle 任务标题（可选），用于显示和模糊匹配
+     * @param resultCode 错误码，用于判断是否需要自动加入黑名单
+     * @param resultDesc 错误描述文本，用于匹配特定关键词
+     */
+    fun autoAddToBlacklist(taskId: String, taskTitle: String = "", resultCode: String, resultDesc: String) {
         // 参数校验：如果任务ID为空，直接返回
         if (taskId.isBlank()) return
+
         // 第一步：判断当前错误码是否需要自动加入黑名单
-        // 只有特定的、无法通过重试解决的错误才会自动加入黑名单
-        val shouldAutoAdd = when (errorCode) {
-            // 农场任务特有的错误：后端不支持RPC调用
+        val shouldAutoAdd = when (resultCode) {
             "400000040" -> true
-            "CAMP_TRIGGER_ERROR", // 以下错误码都会导致任务自动加入黑名单：
+            "CAMP_TRIGGER_ERROR",
             "104",
-            "OP_REPEAT_CHECK",               // 操作频率过高，被系统限制
-            "ILLEGAL_ARGUMENT",              // 参数不合法或格式错误
-            "PROMISE_HAS_PROCESSING_TEMPLATE" -> true // 存在进行中的生活记录
-            "TASK_ID_INVALID" -> true        // 海豚任务ID非法
-            else -> false                    // 其他错误码不自动加入黑名单
+            "OP_REPEAT_CHECK",
+            "ILLEGAL_ARGUMENT",
+            "PROMISE_HAS_PROCESSING_TEMPLATE" -> true
+            "TASK_ID_INVALID" -> true
+            else -> false
         }
-        
-        // 第二步：如果确定需要自动加入黑名单
-        if (shouldAutoAdd) {
-            // 调用添加方法，将任务ID和标题组合后加入黑名单（支持模糊匹配）
-            addToBlacklist(taskId, taskTitle)
-            // 第三步：根据错误码生成用户友好的错误说明
-            val reason = when (errorCode) {
-                "400000040" -> "不支持rpc调用"
-                "CAMP_TRIGGER_ERROR" -> "海豚活动触发错误"
-                "OP_REPEAT_CHECK" -> "操作太频繁"
-                "ILLEGAL_ARGUMENT" -> "参数错误"
-                "104", "PROMISE_HAS_PROCESSING_TEMPLATE" -> "存在进行中的生活记录"
-                "TASK_ID_INVALID" -> true        // 海豚任务ID非法
-                else -> "未知错误"  // 理论上不会执行到此处
+
+        // 第二步：检查错误描述文本中的特定关键词
+        val resultDescReasons = mutableListOf<String>()
+        if (resultDesc.isNotBlank()) {
+            if (resultDesc.contains("参与活动的人数较多")) {
+                resultDescReasons.add("参与活动的人数较多")
             }
-            
-            // 第四步：生成日志信息并记录
-            // 优先显示完整信息（ID-标题），如果标题为空则只显示ID
+            if (resultDesc.contains("访问被拒绝")) {
+                resultDescReasons.add("访问被拒绝")
+            }
+            if (resultDesc.contains("活动太火爆")) {
+                resultDescReasons.add("活动太火爆")
+            }
+            if (resultDesc.contains("已达上限")) {
+                resultDescReasons.add("已达上限")
+            }
+            if (resultDesc.contains("已领完")) {
+                resultDescReasons.add("已领完")
+            }
+        }
+
+        // 第三步：根据错误码或错误描述自动加入黑名单
+        if (shouldAutoAdd || resultDescReasons.isNotEmpty()) {
+            addToBlacklist(taskId, taskTitle)
+
+            var reason: String
+            if (resultDescReasons.isNotEmpty()) {
+                reason = resultDescReasons.joinToString("；")
+            } else {
+                reason = when (resultCode) {
+                    "400000040" -> "不支持rpc调用"
+                    "CAMP_TRIGGER_ERROR" -> "海豚活动触发错误"
+                    "OP_REPEAT_CHECK" -> "操作太频繁"
+                    "ILLEGAL_ARGUMENT" -> "参数错误"
+                    "104", "PROMISE_HAS_PROCESSING_TEMPLATE" -> "存在进行中的生活记录"
+                    "TASK_ID_INVALID" -> "海豚任务ID非法"
+                    else -> "未知错误"
+                }
+            }
+
             val taskInfo = if (taskTitle.isNotBlank()) "$taskId - $taskTitle" else taskId
             Log.record(TAG, "任务[$taskInfo]因$reason 自动加入黑名单")
         }

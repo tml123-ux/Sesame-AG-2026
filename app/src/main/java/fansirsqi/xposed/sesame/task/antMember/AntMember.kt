@@ -26,6 +26,7 @@ import fansirsqi.xposed.sesame.util.Log.record
 import fansirsqi.xposed.sesame.util.ResChecker
 import fansirsqi.xposed.sesame.util.TaskBlacklist
 import fansirsqi.xposed.sesame.util.TimeUtil
+import kotlin.random.Random
 import fansirsqi.xposed.sesame.util.maps.IdMapManager
 import fansirsqi.xposed.sesame.util.maps.MemberBenefitsMap
 import fansirsqi.xposed.sesame.util.maps.SesameGiftMap
@@ -2900,61 +2901,61 @@ class AntMember : ModelTask() {
                         val title = task.getString("title")
                         val reward = task.getString("reward")
                         val taskStatus = task.getString("status")
+                        // 随机2-15秒间隔
+                        delay(Random.nextLong(2000, 15001))
                         if ("NEED_RECEIVE" == taskStatus) {
                             if (task.has("pointBallId")) {
                                 jo = JSONObject(AntMemberRpcCall.ballReceive(task.getString("pointBallId")))
                                 if (ResChecker.checkRes(TAG, jo)) {
                                     Log.other("商家服务🏬[$title]#领取积分$reward")
+                                } else {
+                                    TaskBlacklist.autoAddToBlacklist(title, title, jo.optString("resultCode", "").orEmpty(),
+                                        jo.optString("resultDesc", "").orEmpty())
                                 }
                             }
                         } else if ("PROCESSING" == taskStatus || "UNRECEIVED" == taskStatus) {
+                            if (TaskBlacklist.isTaskInBlacklist(title)) {
+                                Log.record(TAG, "商家服务🏬[$title]已在黑名单中，跳过")
+                                continue
+                            }
                             if (task.has("extendLog")) {
                                 val bizExtMap = task.getJSONObject("extendLog").getJSONObject("bizExtMap")
                                 jo = JSONObject(AntMemberRpcCall.taskFinish(bizExtMap.getString("bizId")))
                                 if (ResChecker.checkRes(TAG, jo)) {
                                     Log.other("商家服务🏬[$title]#领取积分$reward")
+                                } else {
+                                    TaskBlacklist.autoAddToBlacklist(title, title, jo.optString("resultCode", "").orEmpty(),
+                                        jo.optString("resultDesc", "").orEmpty())
                                 }
                                 doubleCheck = true
                             } else {
                                 when (val taskCode = task.getString("taskCode")) {
-                                    "SYH_CPC_DYNAMIC" ->                   // 逛一逛商品橱窗
-                                        taskReceive(taskCode, "SYH_CPC_DYNAMIC_VIEWED", title)
-
-                                    "JFLLRW_TASK" ->                   // 逛一逛得缴费红包
-                                        taskReceive(taskCode, "JFLL_VIEWED", title)
-
-                                    "ZFBHYLLRW_TASK" ->                   // 逛一逛目标应用会员
-                                        taskReceive(taskCode, "ZFBHYLL_VIEWED", title)
-
-                                    "QQKLLRW_TASK" ->                   // 逛一逛目标应用亲情卡
-                                        taskReceive(taskCode, "QQKLL_VIEWED", title)
-
-                                    "SSLLRW_TASK" ->                   // 逛逛领优惠得红包
-                                        taskReceive(taskCode, "SSLL_VIEWED", title)
-
-                                    "ELMGYLLRW2_TASK" ->                   // 去饿了么果园0元领水果
-                                        taskReceive(taskCode, "ELMGYLL_VIEWED", title)
-
-                                    "ZMXYLLRW_TASK" ->                   // 去逛逛芝麻攒粒攻略
-                                        taskReceive(taskCode, "ZMXYLL_VIEWED", title)
-
-                                    "GXYKPDDYH_TASK" ->                   // 逛信用卡频道得优惠
-                                        taskReceive(taskCode, "xykhkzd_VIEWED", title)
-
-                                    "HHKLLRW_TASK" ->                   // 49999元花呗红包集卡抽
-                                        taskReceive(taskCode, "HHKLLX_VIEWED", title)
-
-                                    "TBNCLLRW_TASK" ->                   // 去淘宝芭芭农场领水果百货
-                                        taskReceive(taskCode, "TBNCLLRW_TASK_VIEWED", title)
+                                    "SYH_CPC_DYNAMIC" -> taskReceive(taskCode, "SYH_CPC_DYNAMIC_VIEWED", title)
+                                    "JFLLRW_TASK" -> taskReceive(taskCode, "JFLL_VIEWED", title)
+                                    "ZFBHYLLRW_TASK" -> taskReceive(taskCode, "ZFBHYLL_VIEWED", title)
+                                    "QQKLLRW_TASK" -> taskReceive(taskCode, "QQKLL_VIEWED", title)
+                                    "SSLLRW_TASK" -> taskReceive(taskCode, "SSLL_VIEWED", title)
+                                    "ELMGYLLRW2_TASK" -> taskReceive(taskCode, "ELMGYLL_VIEWED", title)
+                                    "ZMXYLLRW_TASK" -> taskReceive(taskCode, "ZMXYLL_VIEWED", title)
+                                    "GXYKPDDYH_TASK" -> taskReceive(taskCode, "xykhkzd_VIEWED", title)
+                                    "HHKLLRW_TASK" -> taskReceive(taskCode, "HHKLLX_VIEWED", title)
+                                    "TBNCLLRW_TASK" -> taskReceive(taskCode, "TBNCLLRW_TASK_VIEWED", title)
+                                    else -> {
+                                        Log.record(TAG, "商家服务🏬[$title]未知任务类型: $taskCode, 加入黑名单")
+                                        TaskBlacklist.addToBlacklist(title, title)
+                                    }
                                 }
                             }
                         }
                     }
                     if (doubleCheck) {
+                        delay(Random.nextLong(2000, 5001))
                         doMerchantMoreTask()
                     }
                 } else {
                     record(TAG, "taskListQuery err: $s")
+                    TaskBlacklist.autoAddToBlacklist("merchantTaskList", "商家积分任务列表", jo.optString("resultCode", "").orEmpty(),
+                        jo.optString("resultDesc", "").orEmpty())
                 }
             } catch (t: Throwable) {
                 Log.printStackTrace(TAG, "taskListQuery err:", t)
@@ -2980,17 +2981,27 @@ class AntMember : ModelTask() {
                 val s = AntMemberRpcCall.taskReceive(taskCode)
                 var jo = JSONObject(s)
                 if (ResChecker.checkRes(TAG, jo)) {
-                    delay(500)
+                    delay(Random.nextLong(2000, 5001))
                     jo = JSONObject(AntMemberRpcCall.actioncode(actionCode))
                     if (ResChecker.checkRes(TAG, jo)) {
-                        delay(16000)
+                        delay(Random.nextLong(2000, 15001))
                         jo = JSONObject(AntMemberRpcCall.produce(actionCode))
                         if (ResChecker.checkRes(TAG, jo)) {
                             Log.other("商家服务🏬[完成任务$title]")
+                        } else {
+                            Log.record(TAG, "商家服务🏬[$title]produce失败，加入黑名单")
+                            TaskBlacklist.autoAddToBlacklist(title!!, title!!, jo.optString("resultCode", "").orEmpty(),
+                                jo.optString("resultDesc", "").orEmpty())
                         }
+                    } else {
+                        Log.record(TAG, "商家服务🏬[$title]actioncode失败，加入黑名单")
+                        TaskBlacklist.autoAddToBlacklist(title!!, title!!, jo.optString("resultCode", "").orEmpty(),
+                            jo.optString("resultDesc", "").orEmpty())
                     }
                 } else {
                     record(TAG, "taskReceive $s")
+                    TaskBlacklist.autoAddToBlacklist(title!!, title!!, jo.optString("resultCode", "").orEmpty(),
+                        jo.optString("resultDesc", "").orEmpty())
                 }
             } catch (t: Throwable) {
                 Log.printStackTrace(TAG, "taskReceive err:", t)

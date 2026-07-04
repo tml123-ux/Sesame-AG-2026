@@ -745,18 +745,6 @@ class AntFarm : ModelTask() {
                 Log.farm("今日捐蛋完成")
             }
 
-            // 做饲料任务
-            if (doFarmTask!!.value) {
-                // 检查是否到达执行时间
-                if (TaskTimeChecker.isTimeReached(doFarmTaskTime?.value, "0830")) {
-                    doFarmTasks()
-                    tc.countDebug("饲料任务")
-                    Status.setFlagToday("farm::farmTaskFinished")
-                } else {
-                    Log.record(TAG, "饲料任务未到执行时间，跳过")
-                }
-            }
-
             // 收取饲料奖励（无时间限制）
             if (receiveFarmTaskAward!!.value) {
                 receiveFarmAwards()
@@ -1193,10 +1181,11 @@ class AntFarm : ModelTask() {
             return
         }
 
-        // 1. 如果不够一次喂食180g时尝试领取奖励，首次运行时unreceiveTaskAward=0
-        if (receiveFarmTaskAward!!.value && foodStock <180) {
-            Log.record(TAG, "饲料小于180g，尝试领取饲料奖励")
-            receiveFarmAwards() // 该步骤会自动计算饲料数量，不需要重复刷新状态
+        // 1. 刷新饲料状态后，如果不够一次喂食时尝试领取奖励
+        if (receiveFarmTaskAward!!.value) {
+            syncAnimalStatus(ownerFarmId)
+            Log.record(TAG, "当前饲料: ${foodStock}/${foodStockLimit}g, 尝试领取饲料奖励")
+            receiveFarmAwards()
         }
 
         // 2. 判断是否需要喂食
