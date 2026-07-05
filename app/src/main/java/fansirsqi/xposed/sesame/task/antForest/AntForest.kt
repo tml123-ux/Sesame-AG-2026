@@ -3113,7 +3113,7 @@ class AntForest : ModelTask(), EnergyCollectCallback {
                             sceneCode
                         )
                     )
-                    GlobalThreadPools.sleepCompat(300) // 等待300毫秒
+                    GlobalThreadPools.sleepCompat((2000L..5000L).random())
                     if (ResChecker.checkRes(TAG + "森林签到失败:", joSign)) {
                         Log.forest("森林签到📆成功")
                         return awardCount
@@ -3196,7 +3196,7 @@ class AntForest : ModelTask(), EnergyCollectCallback {
                                 Log.error(TAG, "领取失败: $taskTitle") // 记录领取失败信息
                                 Log.record(joAward.toString()) // 打印奖励响应
                             }
-                            GlobalThreadPools.sleepCompat(500)
+                        GlobalThreadPools.sleepCompat((2000L..5000L).random())
                         } else if (TaskStatus.TODO.name == taskStatus) {
                             // 跳过已在黑名单中的任务
                             if (TaskBlacklist.isTaskInBlacklist(taskType)) continue
@@ -3235,7 +3235,7 @@ class AntForest : ModelTask(), EnergyCollectCallback {
                             Log.record(TAG, "跳转到游戏: $gameUrl")
                             // 模拟跳转游戏任务URL（根据需要可能需要在客户端实际触发）
                             Log.record(TAG, "等待30S")
-                            GlobalThreadPools.sleepCompat(30000) // 等待任务完成
+                            GlobalThreadPools.sleepCompat((2000L..5000L).random())
                             // 完成任务请求
                             val joFinishTask = JSONObject(
                                 AntForestRpcCall.finishTask(
@@ -3622,7 +3622,7 @@ class AntForest : ModelTask(), EnergyCollectCallback {
                         )
                         if (ResChecker.checkRes(TAG + "赠送道具失败:", giveResultJo)) {
                             Log.forest("赠送道具🎭[" + UserMap.getMaskName(targetUserId) + "]#" + propName)
-                            GlobalThreadPools.sleepCompat(1500)
+                            GlobalThreadPools.sleepCompat((2000L..5000L).random())
                         } else {
                             val rt = giveResultJo.getString("resultDesc")
                             Log.record(rt)
@@ -3952,7 +3952,7 @@ class AntForest : ModelTask(), EnergyCollectCallback {
                     if ("SUCCESS" == resultCode) {
                         Log.forest("成功合成动物💡[$name]")
                         animalId = id
-                        GlobalThreadPools.sleepCompat(100) // 等待一段时间再查询
+                        GlobalThreadPools.sleepCompat((2000L..5000L).random())
                         continue
                     } else {
                         Log.record(TAG, "合成失败: " + combineResponse.optString("resultDesc"))
@@ -4104,7 +4104,7 @@ class AntForest : ModelTask(), EnergyCollectCallback {
                 if ("NEED_CONFIRM_CAN_PROLONG" == status || "REPLACE" == status) {
                     // 情况1: 需要二次确认 (真正地续写)
                     Log.record(TAG, propName + "需要二次确认，发送确认请求...")
-                    GlobalThreadPools.sleepCompat(2000)
+                    GlobalThreadPools.sleepCompat((2000L..5000L).random())
                     val confirmResponseStr =
                         AntForestRpcCall.consumeProp(propGroup, propId, propType, true)
                     jo = JSONObject(confirmResponseStr)

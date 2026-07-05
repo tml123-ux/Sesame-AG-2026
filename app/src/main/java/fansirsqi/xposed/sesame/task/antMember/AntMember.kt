@@ -36,6 +36,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -1355,7 +1356,7 @@ class AntMember : ModelTask() {
         val bizType = targetBusinessArray[0]
         val bizSubType = targetBusinessArray[1]
         val bizParam = targetBusinessArray[2]
-        delay(16000)
+        delay(Random.nextLong(2000, 15001))
         val str = AntMemberRpcCall.executeTask(bizParam, bizSubType, bizType, id)
         val jo = JSONObject(str)
         if (!ResChecker.checkRes(TAG + "执行会员任务失败:", jo)) {
@@ -2114,10 +2115,9 @@ class AntMember : ModelTask() {
 
                 record(TAG, "芝麻炼金广告任务: $title 准备执行") //(bizId=" + bizId + ")
 
-                var sleepTime = 8000
+                var sleepTime = Random.nextInt(2000, 15001)
                 if (title.contains("15秒") || title.contains("15s")) {
-                    // 抓包规则里写明“每次浏览不少于15秒”
-                    sleepTime = 10000
+                    sleepTime = Random.nextInt(2000, 15001)
                 }
                 delay(sleepTime.toLong())
 
@@ -2180,9 +2180,9 @@ class AntMember : ModelTask() {
 
             AntMemberRpcCall.feedBackSesameTask(templateId)
 
-            var sleepTime = 3000
+            var sleepTime = Random.nextInt(2000, 15001)
             if (title.contains("浏览") || title.contains("逛")) {
-                sleepTime = 15000
+                sleepTime = Random.nextInt(2000, 15001)
             }
             delay(sleepTime.toLong())
 
@@ -2983,7 +2983,7 @@ class AntMember : ModelTask() {
                     delay(500)
                     jo = JSONObject(AntMemberRpcCall.actioncode(actionCode))
                     if (ResChecker.checkRes(TAG, jo)) {
-                        delay(16000)
+                        delay(Random.nextLong(2000, 15001))
                         jo = JSONObject(AntMemberRpcCall.produce(actionCode))
                         if (ResChecker.checkRes(TAG, jo)) {
                             Log.other("商家服务🏬[完成任务$title]")

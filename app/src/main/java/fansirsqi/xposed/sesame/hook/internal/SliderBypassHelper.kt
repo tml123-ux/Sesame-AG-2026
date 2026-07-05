@@ -6,6 +6,8 @@ import de.robv.android.xposed.XposedHelpers
 import fansirsqi.xposed.sesame.hook.ApplicationHook
 import fansirsqi.xposed.sesame.util.Log
 import java.lang.reflect.Proxy
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * 绕过新版支付宝滑块验证和安全检测
@@ -47,6 +49,18 @@ object SliderBypassHelper {
 
             // 5. Hook 风险提示弹窗
             hookRiskDialog(loader)
+
+            // 6. Hook 广告/促销弹窗自动关闭
+            hookAdPromotionDialog(loader)
+
+            // 7. Hook 权限请求弹窗自动关闭
+            hookPermissionDialog(loader)
+
+            // 8. Hook 版本更新弹窗自动关闭
+            hookUpdateDialog(loader)
+
+            // 9. Hook 通用Dialog.show()自动关闭已知弹窗
+            hookGeneralDialogDismiss(loader)
 
             hookInstalled = true
             Log.record(TAG, "所有滑块绕过 Hook 安装成功")
@@ -323,10 +337,205 @@ object SliderBypassHelper {
     }
 
     /**
+     * Hook 广告/促销弹窗 - 自动关闭
+     */
+    private fun hookAdPromotionDialog(loader: ClassLoader) {
+        try {
+            val dialogKeywords = arrayOf(
+                "AdDialog", "PromotionDialog", "PopAd", "SplashAd",
+                "OperationDialog", "ActivityDialog", "CouponDialog",
+                "RecommendDialog", "MarketingDialog", "BannerDialog"
+            )
+            XposedHelpers.findAndHookMethod(
+                "android.app.Dialog",
+                loader,
+                "show",
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        try {
+                            val dialog = param.thisObject as? android.app.Dialog ?: return
+                            val className = dialog.javaClass.name
+                            for (kw in dialogKeywords) {
+                                if (className.contains(kw)) {
+                                    Log.record(TAG, "自动关闭广告弹窗: $className")
+                                    scheduleDismiss(dialog, 0)
+                                    param.result = null
+                                    return
+                                }
+                            }
+                            val window = dialog.window
+                            val decorView = window?.decorView
+                            if (decorView != null) {
+                                checkAndDismissPromotionContent(dialog, decorView)
+                            }
+                        } catch (_: Throwable) {}
+                    }
+                })
+            Log.record(TAG, "Hook 广告/促销弹窗成功")
+        } catch (e: Throwable) {
+            Log.record(TAG, "Hook 广告/促销弹窗失败: ${e.message}")
+        }
+    }
+
+    private fun checkAndDismissPromotionContent(dialog: android.app.Dialog, view: android.view.View) {
+        try {
+            val promotionKwds = arrayOf(
+                "领红包", "限时优惠", "新人专享", "立即领取",
+                "去看看", "去逛逛", "福利", "红包雨", "优惠券",
+                "专享价", "限时抢", "秒杀", "特价", "超值",
+                "热门推荐", "为您推荐", "猜你喜欢"
+            )
+            val viewStr = view.toString().lowercase()
+            for (kw in promotionKwds) {
+                if (viewStr.contains(kw.lowercase())) {
+                    Log.record(TAG, "检测到促销内容弹窗，自动关闭: $kw")
+                    scheduleDismiss(dialog, 0)
+                    return
+                }
+            }
+        } catch (_: Throwable) {}
+    }
+
+    /**
+     * Hook 权限请求弹窗 - 自动关闭
+     */
+    private fun hookPermissionDialog(loader: ClassLoader) {
+        try {
+            XposedHelpers.findAndHookMethod(
+                "com.alipay.mobile.nebula.basebridge.H5BasePage",
+                loader,
+                "loadUrl",
+                String::class.java,
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val url = param.args[0] as? String ?: return
+                        if (url.contains("permission") ||
+                            url.contains("authorize") ||
+                            url.contains("grantAuth") ||
+                            url.contains("userAuthorization") ||
+                            url.contains("protocolSign") ||
+                            url.contains("agreementSign")
+                        ) {
+                            Log.record(TAG, "拦截权限请求页面: $url")
+                            param.result = null
+                        }
+                    }
+                })
+            Log.record(TAG, "Hook 权限请求弹窗成功")
+        } catch (e: Throwable) {
+            Log.record(TAG, "Hook 权限请求弹窗失败: ${e.message}")
+        }
+    }
+
+    /**
+     * Hook 版本更新弹窗 - 自动关闭
+     */
+    private fun hookUpdateDialog(loader: ClassLoader) {
+        try {
+            XposedHelpers.findAndHookMethod(
+                "android.app.Dialog",
+                loader,
+                "show",
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        try {
+                            val dialog = param.thisObject as? android.app.Dialog ?: return
+                            val className = dialog.javaClass.name
+                            if (className.contains("UpdateDialog") ||
+                                className.contains("UpgradeDialog") ||
+                                className.contains("VersionDialog") ||
+                                className.contains("NewVersion")
+                            ) {
+                                Log.record(TAG, "自动关闭版本更新弹窗: $className")
+                                scheduleDismiss(dialog, 0)
+                                param.result = null
+                            }
+                        } catch (_: Throwable) {}
+                    }
+                })
+            Log.record(TAG, "Hook 版本更新弹窗成功")
+        } catch (e: Throwable) {
+            Log.record(TAG, "Hook 版本更新弹窗失败: ${e.message}")
+        }
+    }
+
+    /**
+     * Hook 通用Dialog.show() - 自动关闭已知干扰弹窗
+     * 基于弹窗标题/内容文本检测
+     */
+    private fun hookGeneralDialogDismiss(loader: ClassLoader) {
+        try {
+            val dialogBlacklist = arrayOf(
+                "PrivacyDialog", "AgreementDialog", "ProtocolDialog",
+                "GuideDialog", "TutorialDialog", "RatingDialog",
+                "FeedbackDialog", "SurveyDialog", "InviteDialog",
+                "ShareDialog", "BindCardDialog", "RealNameDialog",
+                "FaceVerifyDialog", "IdCardDialog"
+            )
+            XposedHelpers.findAndHookMethod(
+                "android.app.AlertDialog",
+                loader,
+                "show",
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        try {
+                            val dialog = param.thisObject as? android.app.AlertDialog ?: return
+                            val className = dialog.javaClass.name
+                            for (kw in dialogBlacklist) {
+                                if (className.contains(kw)) {
+                                    Log.record(TAG, "自动关闭干扰弹窗: $className")
+                                    scheduleDismiss(dialog, 0)
+                                    param.result = null
+                                    return
+                                }
+                            }
+                        } catch (_: Throwable) {}
+                    }
+                })
+
+            XposedHelpers.findAndHookMethod(
+                "android.app.AlertDialog\$Builder",
+                loader,
+                "show",
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        try {
+                            val dialog = param.result as? android.app.AlertDialog ?: return
+                            val className = dialog.javaClass.name
+                            for (kw in dialogBlacklist) {
+                                if (className.contains(kw)) {
+                                    Log.record(TAG, "自动关闭AlertDialog.Builder干扰弹窗: $className")
+                                    scheduleDismiss(dialog, 0)
+                                    return
+                                }
+                            }
+                        } catch (_: Throwable) {}
+                    }
+                })
+            Log.record(TAG, "Hook 通用弹窗自动关闭成功")
+        } catch (e: Throwable) {
+            Log.record(TAG, "Hook 通用弹窗自动关闭失败: ${e.message}")
+        }
+    }
+
+    private val dismissExecutor = Executors.newSingleThreadScheduledExecutor()
+
+    private fun scheduleDismiss(dialog: android.app.Dialog, delayMs: Long) {
+        dismissExecutor.schedule({
+            try {
+                if (dialog.isShowing) {
+                    dialog.dismiss()
+                }
+            } catch (_: Throwable) {}
+        }, delayMs, TimeUnit.MILLISECONDS)
+    }
+
+    /**
      * 卸载所有 Hook（如果需要）
      */
     fun unload() {
         hookInstalled = false
+        dismissExecutor.shutdownNow()
         Log.record(TAG, "滑块绕过 Hook 已卸载")
     }
 }
