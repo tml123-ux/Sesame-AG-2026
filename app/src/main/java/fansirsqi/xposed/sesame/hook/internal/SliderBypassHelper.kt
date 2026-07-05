@@ -1,5 +1,9 @@
 package fansirsqi.xposed.sesame.hook.internal
 
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XC_MethodReplacement
 import de.robv.android.xposed.XposedHelpers
@@ -70,54 +74,316 @@ object SliderBypassHelper {
     }
 
     /**
-     * Hook NebulaTransActivity - 自动跳过滑块验证页面
-     * 新版本支付宝验证码通过 NebulaTransActivity$Main 显示
+     * Hook NebulaTransActivity - 滑块页面自动滑动验证，其他验证页面自动关闭
      */
     private fun hookNebulaTransActivity(loader: ClassLoader) {
         try {
-            // Hook 所有 Activity 的 onCreate，检测 NebulaTransActivity 类型验证页面
             XposedHelpers.findAndHookMethod(
                 android.app.Activity::class.java,
-                "onCreate",
-                android.os.Bundle::class.java,
+                "onResume",
+                android.os.Bundle::class.java ?: Any::class.java,
                 object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         try {
                             val activity = param.thisObject as? android.app.Activity ?: return
                             val className = activity.javaClass.name
-                            // 只处理 NebulaTransActivity 及其内部类
                             if (!className.contains("NebulaTransActivity")) return
 
                             val intent = activity.intent
                             val url = intent?.dataString ?: intent?.getStringExtra("url") ?: ""
 
-                            if (url.contains("security") || url.contains("verify") ||
-                                url.contains("captcha") || url.contains("slider") ||
+                            val isSliderPage = url.contains("slider") || url.contains("captcha") ||
+                                url.contains("slideVerify") || url.contains("dragVerify")
+                            val isOtherVerify = url.contains("security") || url.contains("verify") ||
                                 url.contains("risk") || url.contains("safePay")
-                            ) {
-                                Log.record(TAG, "拦截验证页面: $className url=$url")
-                                activity.finish()
-                                return
-                            }
 
-                            // 也检查 embeded_fragment_container
-                            try {
-                                val decorView = activity.window?.decorView ?: return
-                                val containerId = decorView.context.resources.getIdentifier(
-                                    "embeded_fragment_container", "id",
-                                    "com.alipay.multiplatform.phone.xriver_integration"
-                                )
-                                if (containerId != 0 && decorView.findViewById<android.view.View>(containerId) != null) {
-                                    Log.record(TAG, "检测到验证码容器: $className, 关闭")
-                                    activity.finish()
-                                }
-                            } catch (_: Throwable) {}
+                            if (isSliderPage) {
+                                Log.record(TAG, "检测到滑块验证页面，启动自动滑动: $className")
+                                scheduleAutoSlide(activity, 800)
+                            } else if (isOtherVerify) {
+                                Log.record(TAG, "拦截非滑块验证页面: $className url=$url")
+                                activity.finish()
+                            } else {
+                                checkEmbeddedContainer(activity)
+                            }
                         } catch (_: Throwable) {}
                     }
                 })
-            Log.record(TAG, "Hook NebulaTransActivity (via Activity.onCreate) 成功")
+            Log.record(TAG, "Hook NebulaTransActivity (auto-slide) 成功")
         } catch (e: Throwable) {
             Log.record(TAG, "Hook NebulaTransActivity 失败: ${e.message}")
+        }
+    }
+
+    private fun checkEmbeddedContainer(activity: android.app.Activity) {
+        try {
+            val decorView = activity.window?.decorView ?: return
+            val containerId = decorView.context.resources.getIdentifier(
+                "embeded_fragment_container", "id",
+                "com.alipay.multiplatform.phone.xriver_integration"
+            )
+            if (containerId != 0 && decorView.findViewById<View>(containerId) != null) {
+                Log.record(TAG, "检测到验证码容器，尝试自动滑动")
+                scheduleAutoSlide(activity, 1000)
+            }
+        } catch (_: Throwable) {}
+    }
+
+    /**
+     * 调度自动滑动任务
+     * @param delayMs 延迟毫秒数，等待页面渲染完成
+     */
+    private fun scheduleAutoSlide(activity: android.app.Activity, delayMs: Long) {
+        slideExecutor.schedule({
+            try {
+                val result = performAutoSlideGesture(activity)
+                if (!result) {
+                    Log.record(TAG, "自动滑动未找到滑块视图，关闭页面")
+                    slideExecutor.schedule({
+                        try { activity.finish() } catch (_: Throwable) {}
+                    }, 500, TimeUnit.MILLISECONDS)
+                }
+            } catch (e: Throwable) {
+                Log.record(TAG, "自动滑动异常: ${e.message}")
+                try { activity.finish() } catch (_: Throwable) {}
+            }
+        }, delayMs, TimeUnit.MILLISECONDS)
+    }
+
+    /**
+     * 执行自动滑动验证手势
+     * @return true if slide was performed, false if no slider found
+     */
+    private fun performAutoSlideGesture(activity: android.app.Activity): Boolean {
+        val decorView = activity.window?.decorView ?: return false
+        val sliderView = findSliderThumbView(decorView)
+        if (sliderView == null) {
+            Log.record(TAG, "未找到滑块拖拽控件")
+            return false
+        }
+
+        val containerView = findSliderContainer(decorView, sliderView)
+        val slideDistance: Float
+
+        if (containerView != null) {
+            slideDistance = computeSlideDistance(containerView, sliderView)
+        } else {
+            slideDistance = decorView.width * 0.62f
+        }
+
+        if (slideDistance <= 0) {
+            Log.record(TAG, "滑动距离计算异常: $slideDistance")
+            return false
+        }
+
+        Log.record(TAG, "开始自动滑动: distance=$slideDistance px, slider=${sliderView.javaClass.name}")
+        executeTouchGesture(sliderView, slideDistance)
+        Log.record(TAG, "自动滑动完成")
+        return true
+    }
+
+    /**
+     * 在视图树中递归搜索滑块控件
+     */
+    private fun findSliderThumbView(root: View): View? {
+        val sliderClassKeywords = arrayOf(
+            "Slider", "Slide", "Drag", "Thumb",
+            "Captcha", "Verify", "Seek"
+        )
+        val sliderIdKeywords = arrayOf(
+            "slider", "slide", "thumb", "drag",
+            "captcha", "verify", "seek", "btn"
+        )
+        val candidateViews = mutableListOf<View>()
+
+        collectSliderCandidates(root, sliderClassKeywords, sliderIdKeywords, candidateViews)
+
+        if (candidateViews.isEmpty()) {
+            Log.record(TAG, "无候选滑块视图，尝试全树搜索")
+            collectAllClickableViews(root, candidateViews)
+            candidateViews.sortBy { v ->
+                val loc = IntArray(2)
+                v.getLocationOnScreen(loc)
+                loc[0]
+            }
+        } else {
+            candidateViews.sortBy { v ->
+                val loc = IntArray(2)
+                v.getLocationOnScreen(loc)
+                loc[0]
+            }
+            val firstX = IntArray(2).also { candidateViews.first().getLocationOnScreen(it) }[0]
+            if (firstX > root.width * 0.4f) {
+                candidateViews.sortBy { v ->
+                    val loc = IntArray(2)
+                    v.getLocationOnScreen(loc)
+                    -loc[0]
+                }
+            }
+        }
+
+        return candidateViews.firstOrNull { v ->
+            val loc = IntArray(2)
+            v.getLocationOnScreen(loc)
+            v.width > 0 && v.height > 0 && loc[1] > 0
+        }
+    }
+
+    private fun collectSliderCandidates(
+        view: View,
+        classKeywords: Array<String>,
+        idKeywords: Array<String>,
+        candidates: MutableList<View>
+    ) {
+        val className = view.javaClass.name.lowercase()
+        val idName = try {
+            view.resources.getResourceEntryName(view.id).lowercase()
+        } catch (_: Throwable) { "" }
+
+        val matchesClass = classKeywords.any { className.contains(it.lowercase()) }
+        val matchesId = idKeywords.any { idName.contains(it.lowercase()) }
+        val isClickable = view.isClickable || view.isFocusable
+
+        if ((matchesClass || matchesId) && isClickable) {
+            candidates.add(view)
+        }
+
+        if (candidates.size >= 20) return
+
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                val child = view.getChildAt(i) ?: continue
+                collectSliderCandidates(child, classKeywords, idKeywords, candidates)
+            }
+        }
+    }
+
+    private fun collectAllClickableViews(view: View, candidates: MutableList<View>) {
+        if (view.isClickable && view.width in 40..200 && view.height in 40..200) {
+            candidates.add(view)
+        }
+        if (candidates.size >= 50) return
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                val child = view.getChildAt(i) ?: continue
+                collectAllClickableViews(child, candidates)
+            }
+        }
+    }
+
+    /**
+     * 查找滑块容器（滑轨区域）
+     */
+    private fun findSliderContainer(root: View, sliderView: View): View? {
+        var parent = sliderView.parent
+        while (parent != null && parent is View) {
+            val p = parent as View
+            if (p.width in 200..(root.width) && p.height in 40..200) {
+                val bg = p.background
+                if (bg != null) return p
+            }
+            parent = p.parent
+        }
+        return root
+    }
+
+    /**
+     * 计算滑块需要滑动的距离
+     */
+    private fun computeSlideDistance(container: View, sliderView: View): Float {
+        val containerLoc = IntArray(2)
+        val sliderLoc = IntArray(2)
+        container.getLocationOnScreen(containerLoc)
+        sliderView.getLocationOnScreen(sliderLoc)
+
+        val containerRight = containerLoc[0] + container.width
+        val sliderRight = sliderLoc[0] + sliderView.width
+        val rawDistance = (containerRight - sliderRight).toFloat()
+
+        return when {
+            rawDistance <= 0 -> container.width * 0.65f
+            rawDistance > container.width -> container.width * 0.85f
+            else -> rawDistance + sliderView.width * 0.3f
+        }
+    }
+
+    /**
+     * 执行模拟触摸手势滑动
+     * 模拟人类滑动特征: 加速启动 -> 匀速 -> 微调 → 释放
+     */
+    private fun executeTouchGesture(view: View, totalDistance: Float) {
+        val loc = IntArray(2)
+        view.getLocationOnScreen(loc)
+        val startX = loc[0] + view.width / 2f
+        val startY = loc[1] + view.height / 2f
+        val endX = startX + totalDistance
+        val downTime = SystemClock.uptimeMillis()
+
+        val downEvent = MotionEvent.obtain(
+            downTime, downTime,
+            MotionEvent.ACTION_DOWN, startX, startY, 0
+        )
+        view.dispatchTouchEvent(downEvent)
+        downEvent.recycle()
+
+        val totalSteps = 15 + (5..15).random()
+        val baseStepMs = 6L + (0..4).random()
+        var currentX = startX
+        var currentY = startY
+        var eventTime = downTime + 50
+
+        for (i in 1..totalSteps) {
+            val progress = i.toFloat() / totalSteps
+            val easeProgress = easeProgress(progress)
+
+            currentX = startX + totalDistance * easeProgress
+
+            val jitter = ((Math.random() - 0.5) * 4).toFloat()
+            currentY = startY + jitter
+
+            val stepDuration = when {
+                progress < 0.15f -> baseStepMs + (5..12).random()
+                progress < 0.85f -> baseStepMs + (2..6).random()
+                else -> baseStepMs + (10..20).random()
+            }
+            eventTime += stepDuration
+
+            val moveEvent = MotionEvent.obtain(
+                downTime, eventTime,
+                MotionEvent.ACTION_MOVE, currentX, currentY, 0
+            )
+            view.dispatchTouchEvent(moveEvent)
+            moveEvent.recycle()
+
+            Thread.sleep(stepDuration)
+        }
+
+        val overShoot = 3f + (0..5).random()
+        eventTime += 40
+        val lastMoveEvent = MotionEvent.obtain(
+            downTime, eventTime,
+            MotionEvent.ACTION_MOVE, endX + overShoot, startY, 0
+        )
+        view.dispatchTouchEvent(lastMoveEvent)
+        lastMoveEvent.recycle()
+
+        eventTime += 20 + (0..30).random()
+        val upEvent = MotionEvent.obtain(
+            downTime, eventTime,
+            MotionEvent.ACTION_UP, endX + overShoot, startY, 0
+        )
+        view.dispatchTouchEvent(upEvent)
+        upEvent.recycle()
+    }
+
+    /**
+     * 缓动函数: 模拟人类加速→匀速→减速的滑动特征
+     */
+    private fun easeProgress(t: Float): Float {
+        return when {
+            t < 0.2f -> 2.5f * t * t
+            t < 0.8f -> 0.5f + (t - 0.2f) * 5f / 6f
+            else -> 1f - 2f * (1f - t) * (1f - t)
         }
     }
 
@@ -519,6 +785,7 @@ object SliderBypassHelper {
     }
 
     private val dismissExecutor = Executors.newSingleThreadScheduledExecutor()
+    private val slideExecutor = Executors.newSingleThreadScheduledExecutor()
 
     private fun scheduleDismiss(dialog: android.app.Dialog, delayMs: Long) {
         dismissExecutor.schedule({
@@ -536,6 +803,7 @@ object SliderBypassHelper {
     fun unload() {
         hookInstalled = false
         dismissExecutor.shutdownNow()
+        slideExecutor.shutdownNow()
         Log.record(TAG, "滑块绕过 Hook 已卸载")
     }
 }
