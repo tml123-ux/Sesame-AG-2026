@@ -22,6 +22,11 @@ object Log {
     private val DEBUG_LOGGER: Logger
     private val FOREST_LOGGER: Logger
     private val FARM_LOGGER: Logger
+    private val FISHPOND_LOGGER: Logger
+    private val SPORTS_LOGGER: Logger
+    private val ORCHARD_LOGGER: Logger
+    private val STALL_LOGGER: Logger
+    private val MEMBER_LOGGER: Logger
     private val OTHER_LOGGER: Logger
     private val ERROR_LOGGER: Logger
     private val CAPTURE_LOGGER: Logger
@@ -35,6 +40,11 @@ object Log {
         DEBUG_LOGGER = LoggerFactory.getLogger("debug")
         FOREST_LOGGER = LoggerFactory.getLogger("forest")
         FARM_LOGGER = LoggerFactory.getLogger("farm")
+        FISHPOND_LOGGER = LoggerFactory.getLogger("fishpond")
+        SPORTS_LOGGER = LoggerFactory.getLogger("sports")
+        ORCHARD_LOGGER = LoggerFactory.getLogger("orchard")
+        STALL_LOGGER = LoggerFactory.getLogger("stall")
+        MEMBER_LOGGER = LoggerFactory.getLogger("member")
         OTHER_LOGGER = LoggerFactory.getLogger("other")
         ERROR_LOGGER = LoggerFactory.getLogger("error")
         CAPTURE_LOGGER = LoggerFactory.getLogger("capture")
@@ -83,6 +93,46 @@ object Log {
     fun farm(msg: String) {
         record(msg)
         FARM_LOGGER.debug("{}", msg)
+    }
+
+    @JvmStatic
+    fun fishpond(msg: String) {
+        record(msg)
+        FISHPOND_LOGGER.debug("{}", msg)
+    }
+
+    @JvmStatic
+    fun sports(msg: String) {
+        record(msg)
+        SPORTS_LOGGER.debug("{}", msg)
+    }
+
+    @JvmStatic
+    fun orchard(msg: String) {
+        record(msg)
+        ORCHARD_LOGGER.debug("{}", msg)
+    }
+
+    @JvmStatic
+    fun stall(msg: String) {
+        record(msg)
+        STALL_LOGGER.debug("{}", msg)
+    }
+
+    @JvmStatic
+    fun member(msg: String) {
+        record(msg)
+        MEMBER_LOGGER.debug("{}", msg)
+    }
+
+    @JvmStatic
+    fun runtime(msg: String) {
+        record(msg)
+    }
+
+    @JvmStatic
+    fun runtime(tag: String, msg: String) {
+        runtime("[$tag]: $msg")
     }
 
     @JvmStatic

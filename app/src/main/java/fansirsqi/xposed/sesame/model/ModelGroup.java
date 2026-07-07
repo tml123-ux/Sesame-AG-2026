@@ -6,11 +6,15 @@ import java.util.Map;
 public enum ModelGroup {
     BASE("BASE", "基础", "svg/group/base.svg")
     , FOREST("FOREST", "森林", "svg/group/forest.svg")
+    , DODO("DODO", "神奇物种", "svg/group/forest.svg")
     , FARM("FARM", "庄园", "svg/group/farm.svg")
     , STALL("STALL", "新村", "svg/group/stall.svg")
     , ORCHARD("ORCHARD", "农场", "svg/group/orchard.svg")
+    , FISHPOND("FISHPOND", "福气鱼池", "svg/group/orchard.svg")
     , SPORTS("SPORTS", "运动", "svg/group/sports.svg")
     , MEMBER("MEMBER", "会员", "svg/group/member.svg")
+    , SESAME_CREDIT("SESAME_CREDIT", "芝麻信用", "svg/group/member.svg")
+    , MYBANK("MYBANK", "网商银行", "svg/group/member.svg")
     , OTHER("OTHER", "其他", "svg/group/other.svg")
     ;
     final String code;

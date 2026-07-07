@@ -5,14 +5,17 @@ import fansirsqi.xposed.sesame.task.EcoProtection.EcoProtection
 import fansirsqi.xposed.sesame.task.antCooperate.AntCooperate
 import fansirsqi.xposed.sesame.task.antDodo.AntDodo
 import fansirsqi.xposed.sesame.task.antFarm.AntFarm
+import fansirsqi.xposed.sesame.task.antFishPond.AntFishPond
 import fansirsqi.xposed.sesame.task.antForest.AntForest
 import fansirsqi.xposed.sesame.task.antMember.AntMember
 import fansirsqi.xposed.sesame.task.antOcean.AntOcean
 import fansirsqi.xposed.sesame.task.antOrchard.AntOrchard
+import fansirsqi.xposed.sesame.task.antSesameCredit.AntSesameCredit
 import fansirsqi.xposed.sesame.task.antSports.AntSports
 import fansirsqi.xposed.sesame.task.antStall.AntStall
 import fansirsqi.xposed.sesame.task.browseVideo.BrowseVideo
 import fansirsqi.xposed.sesame.task.greenFinance.GreenFinance
+import fansirsqi.xposed.sesame.task.myBankWelfare.MyBankWelfare
 import fansirsqi.xposed.sesame.task.other.OtherTask
 import fansirsqi.xposed.sesame.task.reserve.Reserve
 
@@ -24,10 +27,13 @@ object ModelOrder {
         AntOcean::class.java,        // 海洋
         AntStall::class.java,      // 蚂蚁新村
         AntDodo::class.java,       // 神奇物种
+        AntFishPond::class.java,   // 福气鱼池
         AntCooperate::class.java,    // 合种
         AntMember::class.java,     // 会员
+        MyBankWelfare::class.java,  // 网商银行
         AntOrchard::class.java,    // 农场
         AntSports::class.java,       // 运动
+        AntSesameCredit::class.java, // 芝麻信用
         EcoProtection::class.java,     // 古树
         GreenFinance::class.java,  // 绿色经营
         Reserve::class.java,       // 保护地

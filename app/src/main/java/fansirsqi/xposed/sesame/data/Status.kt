@@ -569,6 +569,13 @@ class Status {
             }
         }
 
+        @JvmStatic
+        fun removeFlag(flag: String) {
+            if (INSTANCE.flagList.remove(flag)) {
+                save()
+            }
+        }
+
         // 2025/12/4 用来获取 自定义flag的int
         @JvmStatic
         fun getIntFlagToday(key: String): Int? {

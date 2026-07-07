@@ -164,4 +164,16 @@ object TaskBlacklist {
             Log.record(TAG, "任务[$taskInfo]因$reason 自动加入黑名单")
         }
     }
+
+    fun isTaskInBlacklist(moduleName: String?, taskInfo: String?): Boolean {
+        return isTaskInBlacklist(taskInfo)
+    }
+
+    fun addToBlacklist(moduleName: String?, taskId: String, taskTitle: String = "") {
+        addToBlacklist(taskId, taskTitle)
+    }
+
+    fun autoAddToBlacklist(moduleName: String?, taskId: String, taskTitle: String = "", errorCode: String) {
+        autoAddToBlacklist(taskId, taskTitle, errorCode)
+    }
 }

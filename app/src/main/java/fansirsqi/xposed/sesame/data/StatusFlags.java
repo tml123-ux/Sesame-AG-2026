@@ -48,9 +48,91 @@ public final class StatusFlags {
     public static final String FLAG_ZMXY_ALCHEMY_NEXT_DAY_AWARD =
             "zmxy::alchemy::nextDayAward";
 
+    /** 领取所有可做芝麻任务 */
+    public static final String FLAG_SESAME_DO_ALL_AVAILABLE_TASK =
+            "AntSesameCredit::doAllAvailableSesameTask";
+
+    /** 芝麻树任务今日是否已处理 */
+    public static final String FLAG_SESAME_ZHIMA_TREE_TASK_HANDLED_TODAY =
+            "AntSesameCredit::zhimaTreeTaskHandledToday";
+
+    /** 芝麻加入次数是否已达上限 */
+    public static final String FLAG_SESAME_JOIN_LIMIT_REACHED =
+            "AntSesameCredit::sesameJoinLimitReached";
+
+    /** 芝麻粒签到是否已完成 */
+    public static final String FLAG_SESAME_ZML_CHECKIN_DONE =
+            "AntSesameCredit::zmlCheckInDone";
+
+    /** 收集芝麻是否已完成 */
+    public static final String FLAG_SESAME_COLLECT_DONE =
+            "AntSesameCredit::collectSesameDone";
+
+    /** 芝麻粒炼金次日奖励 */
+    public static final String FLAG_SESAME_ALCHEMY_NEXT_DAY_AWARD =
+            "AntSesameCredit::alchemy::nextDayAward";
+
+    /** 芝麻粒兑换是否已完成 */
+    public static final String FLAG_SESAME_GRAIN_EXCHANGE_DONE =
+            "AntSesameCredit::sesameGrainExchangeDone";
+
+    /** 信用2101事件计数前缀 */
+    public static final String FLAG_CREDIT2101_EVENT_COUNT_PREFIX =
+            "2101_Event_";
+
+    /** 信用2101事件计数后缀 */
+    public static final String FLAG_CREDIT2101_EVENT_COUNT_SUFFIX =
+            "_COUNT_TODAY";
+
     /** 信用 2101：图鉴章节任务是否全部完成 */
     public static final String FLAG_CREDIT2101_CHAPTER_TASK_DONE =
             "FLAG_Credit2101_ChapterTask_Done";
+
+
+    // ============================================================
+    // 福气鱼池（FishPond）
+    // ============================================================
+
+    /** 福气鱼池：签到是否已完成 */
+    public static final String FLAG_ANTFISHPOND_SIGN_DONE =
+            "AntFishPond::signDone";
+
+    /** 福气鱼池：礼盒是否已领取 */
+    public static final String FLAG_ANTFISHPOND_GIFT_BOX_DONE =
+            "AntFishPond::giftBoxDone";
+
+    /** 福气鱼池：明日钓竿是否已领取 */
+    public static final String FLAG_ANTFISHPOND_TOMORROW_ROD_DONE =
+            "AntFishPond::tomorrowRodDone";
+
+    /** 福气鱼池：任务是否已完成 */
+    public static final String FLAG_ANTFISHPOND_TASKS_DONE =
+            "AntFishPond::tasksDone";
+
+    /** 福气鱼池：风险令牌是否缺失 */
+    public static final String FLAG_ANTFISHPOND_RISK_TOKEN_MISSING =
+            "AntFishPond::riskTokenMissing";
+
+    /** 福气鱼池：鱼数量 */
+    public static final String FLAG_ANTFISHPOND_FISH_COUNT =
+            "AntFishPond::fishCount";
+
+    /** 福气鱼池：鱼数量是否已达上限 */
+    public static final String FLAG_ANTFISHPOND_FISH_LIMIT_REACHED =
+            "AntFishPond::fishLimitReached";
+
+
+    // ============================================================
+    // 网商银行（MyBank）
+    // ============================================================
+
+    /** 网商银行：福利签到是否已完成 */
+    public static final String FLAG_MYBANK_WELFARE_SIGN_DONE =
+            "MyBankWelfare::signDone";
+
+    /** 网商银行：兑换刷新是否已完成 */
+    public static final String FLAG_MYBANK_WELFARE_EXCHANGE_REFRESH_DONE =
+            "MyBankWelfare::exchangeRefreshDone";
 
 
     // ============================================================
